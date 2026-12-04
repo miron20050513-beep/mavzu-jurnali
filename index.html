@@ -2611,7 +2611,10 @@ const filesReady=(async()=>{try{idb=await openDB();const keys=await tx('readonly
 window.__assetURL=id=>URLS[id]||'#';
 const assets={async upload(blob){await filesReady;if(!idb)throw{code:'unavailable',message:'Fayl xotirasi ishlamayapti'};const id='a'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);await tx('readwrite',s=>s.put(blob,id));URLS[id]=URL.createObjectURL(blob);return{id,url:'',sizeBytes:blob.size,contentType:blob.type}},
  async delete(id){await filesReady;if(idb)await tx('readwrite',s=>s.delete(id));delete URLS[id]},async list(){return{assets:[]}}};
-const downloads={async save({filename,data}){const b=data instanceof Blob?data:new Blob([data]);const u=URL.createObjectURL(b);const a=document.createElement('a');a.href=u;a.download=filename;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),5000);return{status:'saved'}}};
+const blob64=b=>new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res(String(r.result).split(',')[1]||'');r.onerror=rej;r.readAsDataURL(b)});
+const mimeOf=n=>({pdf:'application/pdf',docx:'application/vnd.openxmlformats-officedocument.wordprocessingml.document',xlsx:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',png:'image/png',json:'application/json',txt:'text/plain',md:'text/markdown'})[String(n).split('.').pop().toLowerCase()]||'application/octet-stream';
+window.__blob64=blob64;window.__mimeOf=mimeOf;
+const downloads={async save({filename,data}){const b=data instanceof Blob?data:new Blob([data]);if(window.MJ&&MJ.save){MJ.save(filename,b.type||mimeOf(filename),await blob64(b));return{status:'saved'}}const u=URL.createObjectURL(b);const a=document.createElement('a');a.href=u;a.download=filename;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),5000);return{status:'saved'}}};
 window.claude={use:async n=>{if(n==='db')return window.__lsErr?null:{doc:docRef,collection:coll};if(n==='assets'){await filesReady;return idb?assets:null}if(n==='downloads')return downloads;return null}};
 filesReady.then(()=>fire());
 /* backup restore: replaces everything, and marks it newest so sync spreads it */
@@ -2632,7 +2635,7 @@ async function seal(obj,pass,salt){const iv=crypto.getRandomValues(new Uint8Arra
 async function unseal(txt,pass){let o;try{o=JSON.parse(txt)}catch(e){throw{code:'format'}}if(!o||o.app!=='mavzu-jurnali')throw{code:'format'};let pt;
   try{pt=await crypto.subtle.decrypt({name:'AES-GCM',iv:ub64(o.iv)},await key(pass,o.salt),ub64(o.data))}catch(e){throw{code:'pass'}}return{salt:o.salt,state:JSON.parse(dec.decode(pt))}}
 const canon=x=>JSON.stringify(x,(k,v)=>v&&typeof v==='object'&&!Array.isArray(v)?Object.keys(v).sort().reduce((o,kk)=>(o[kk]=v[kk],o),{}):v);
-const hosted=()=>/^https?:$/.test(location.protocol)&&!/^(localhost|127\.)/.test(location.hostname)||!!window.__APP_URL_TEST;
+const hosted=()=>/^https?:$/.test(location.protocol)&&!/^(localhost|127\.|appassets\.androidplatform\.net$)/.test(location.hostname)&&!window.MJ||!!window.__APP_URL_TEST;
 let cfg={};try{cfg=JSON.parse(localStorage.getItem(CK)||'{}')||{}}catch(e){}
 const saveCfg=()=>{try{localStorage.setItem(CK,JSON.stringify(cfg))}catch(e){}};
 const snap=()=>({docs:Object.fromEntries(Object.entries(store).map(([p,d])=>[p,{d,ts:meta.d[p]||0}])),tomb:{...meta.t},cells:{...meta.c},app:(hosted()?(window.__APP_URL_TEST||location.href.split('#')[0]):'')||cfg.app||''});
@@ -3285,7 +3288,7 @@ V.eksport=()=>{const B=exFix();if(!B)return exNone();const E=U.ex,dis=E.sel.leng
 V.rasm=()=>{const B=exFix();if(!B)return exNone();const E=U.ex,dis=E.sel.length?'':' disabled';
   return exSelUI(B)+`<div class="exg"><section class="card stk"><h2><span class="step">2</span>Rasm sozlamalari</h2>${exCommon(E)}
   <div class="row2"><label class="f"><span>Sifat</span><select data-ex="sc">${opt('2','Yuqori (2x)',String(E.sc))}${opt('3','Juda yuqori (3x)',String(E.sc))}</select></label><label class="f"><span>Koʻp oʻquvchi boʻlsa</span><select data-ex="split">${opt('auto','40 tadan boʻlish',E.split)}${opt('one','Bitta rasm',E.split)}${opt('20','20 tadan boʻlish',E.split)}${opt('30','30 tadan boʻlish',E.split)}</select></label></div>
-  <div class="dlb"><button class="btn pri lg" data-act="exPng"${dis}>Rasmni yuklab olish (PNG)</button>${navigator.share?`<button class="btn lg" data-act="exShare"${dis}>Telegram’ga ulashish (telefon)</button>`:''}<button class="btn lg" data-act="exCopy"${dis}>Nusxa olish — Telegram’da Ctrl+V</button><a class="btn ghost" href="#eksport">PDF yoki Word kerakmi? →</a></div>
+  <div class="dlb"><button class="btn pri lg" data-act="exPng"${dis}>Rasmni yuklab olish (PNG)</button>${navigator.share||window.MJ?`<button class="btn lg" data-act="exShare"${dis}>Telegram’ga ulashish (telefon)</button>`:''}<button class="btn lg" data-act="exCopy"${dis}>Nusxa olish — Telegram’da Ctrl+V</button><a class="btn ghost" href="#eksport">PDF yoki Word kerakmi? →</a></div>
   <p class="tip">Telegram oddiy rasmni siqib yuboradi. Eng tiniq boʻlishi uchun PNG faylni <b>«Fayl sifatida»</b> (Send as file) yuboring yoki PDF yuboring.</p></section>
   <section class="card pvw"><div class="ch"><h2>Koʻrinishi</h2><span class="mut sm" id="pvi"></span></div><div id="pv" data-mode="img"></div></section></div>`};
 
@@ -3329,7 +3332,7 @@ function syncUI(){const el=$('#sync');if(!el)return;const Y=window.__sync,x=Y?Y.
 addEventListener('mtj-sync',()=>{syncUI();if(U.view==='sinxron'||U.view==='bosh')sched()});
 addEventListener('online',syncUI);addEventListener('offline',syncUI);
 function applyTheme(){const r=document.documentElement;if(U.theme==='light'||U.theme==='dark')r.dataset.theme=U.theme;else delete r.dataset.theme}
-async function copyText(t,msg){try{await navigator.clipboard.writeText(t);toast(msg||'Nusxalandi')}catch(e){const a=document.createElement('textarea');a.value=t;a.style.cssText='position:fixed;opacity:0;top:0';document.body.appendChild(a);a.select();let ok=false;try{ok=document.execCommand('copy')}catch(x){}a.remove();
+async function copyText(t,msg){if(window.MJ&&MJ.copy){MJ.copy(t);toast(msg||'Nusxalandi');return}try{await navigator.clipboard.writeText(t);toast(msg||'Nusxalandi')}catch(e){const a=document.createElement('textarea');a.value=t;a.style.cssText='position:fixed;opacity:0;top:0';document.body.appendChild(a);a.select();let ok=false;try{ok=document.execCommand('copy')}catch(x){}a.remove();
   if(ok)toast(msg||'Nusxalandi');else modal('Matnni nusxalang',`<textarea rows="12" readonly>${h(t)}</textarea>`,'')}}
 const navIco=k=>document.querySelector(`#nav a[href="#${k}"] svg`)?.outerHTML||'';
 const jSeg=()=>{const v=U.jv||(innerWidth<900?'list':'grid');return `<div class="seg">${[['grid','Jadval'],['list','Roʻyxat']].map(([k,l])=>`<button class="${v===k?'on':''}" data-act="jv" data-v="${k}" aria-pressed="${v===k}">${l}</button>`).join('')}</div>`};
@@ -3370,6 +3373,7 @@ A.toEx=el=>{if(LAST)exFrom(LAST.g,LAST.b,LAST.t,el.dataset.go)};
 A.jUndo=el=>{const j=S.jurnal.find(x=>x.id===el.dataset.id);if(!j||!j.old)return;ask('Bu natija bekor qilinsinmi? Belgilar saqlashdan oldingi holatiga qaytadi.',()=>{sendMarks(j.g,j.b,j.old);del('jurnal',j.id);toast('Natija bekor qilindi')},'Bekor qilish')};
 A.exShare=async()=>{exFix();const X=exReady();if(!X)return;await fontsOk();const P=exPages(X,'img');
   const files=[];for(const pg of P.pages){const b=await cvBlob(drawPage(X,P,pg,+U.ex.sc||2));files.push(new File([b],exName(X,'png',P.pages.length>1?(pg.i+1)+'-qism':''),{type:'image/png'}))}
+  if(window.MJ&&MJ.share){const arr=[];for(const f of files)arr.push({n:f.name,m:'image/png',d:await __blob64(f)});MJ.share(JSON.stringify(arr));return}
   try{if(navigator.canShare&&!navigator.canShare({files}))throw 0;await navigator.share({files,title:X.E.title})}catch(e){if(e?.name!=='AbortError')toast('Bu yerda ulashib boʻlmadi — rasmni yuklab oling','bad')}};
 A.restore=async f=>{let o;try{o=JSON.parse(await f.text())}catch(e){return toast('Bu fayl zaxira (JSON) emas','bad')}
   const n=c=>Object.keys(o[c]||{}).length,cnt=COLS.reduce((a,c)=>a+n(c),0)+(o.jurnal||[]).length;if(!cnt)return toast('Faylda maʼlumot yoʻq','bad');
@@ -3404,7 +3408,7 @@ V.sinxron=()=>{const Y=window.__sync;if(!Y)return emptyBox('Sinxronlash mavjud e
   <label class="f"><span>Sinxron paroli (kamida 6 belgi; hamma qurilmada bir xil)</span><input id="sxP" type="password" autocomplete="new-password"></label>
   <div class="acts" style="margin:0"><button class="btn pri lg" data-act="sxGo">Ulash</button></div></section>
   <section class="card stk"><h2>Boshqa qurilmada allaqachon yoqilganmi?</h2><p class="sm mut" style="margin:0">Oʻsha qurilmada Sinxronlash → <b>Ulash kodini nusxalash</b> ni bosing, kodni bu yerga qoʻying (masalan, Telegram “Saved messages” orqali). Yoki QR kodni telefon kamerasi bilan skanerlang.</p>
-  <textarea id="sxC" rows="3" placeholder="MJ1.…" autocapitalize="off" spellcheck="false"></textarea><div class="acts" style="margin:0"><button class="btn" data-act="sxCode">Kod bilan ulash</button></div></section>`;
+  <textarea id="sxC" rows="3" placeholder="MJ1.…" autocapitalize="off" spellcheck="false"></textarea><div class="acts" style="margin:0">${window.MJ&&MJ.paste?'<button class="btn" data-act="sxPaste">Buferdan qoʻyish</button>':''}<button class="btn pri" data-act="sxCode">Kod bilan ulash</button></div></section>`;
   const nm={ok:'Sinxronlandi',busy:'Sinxronlanmoqda…',offline:'Internet yoʻq — keyin sinxronlanadi',err:'Xatolik'}[x.state]||x.state;
   return pair+`<section class="card stk"><div class="ch" style="margin:0"><h2>Sinxronlash yoqilgan ✓</h2><span class="sync ${x.state==='ok'?'ok':x.state==='busy'?'wait':'off'}">${h(nm)}</span></div>
   ${x.msg?`<p class="nok sm" style="margin:0">${h(x.msg)}</p>`:''}
@@ -3422,11 +3426,13 @@ A.sxNow=()=>{__sync.now();syncUI()};
 A.sxOff=()=>ask('Sinxronlash uzilsinmi? Maʼlumotlar shu qurilmada qoladi, faqat boshqa qurilma bilan almashmaydi.',()=>{__sync.disconnect();render()},'Uzish');
 A.sxCopy=()=>copyText(__sync.code(),'Ulash kodi nusxalandi');
 A.sxQR=()=>{const u=__sync.appUrl(),code=__sync.code();
-  if(!u||!window.qrcode){modal('Telefonni ulash',`<p class="sm" style="margin:0">QR kod uchun ilovangiz sayti manzilini bir marta yozing (GitHub Pages’dagi manzil):</p><label class="f"><span>Sayt manzili</span><input id="sxU" placeholder="https://ismingiz.github.io/mavzu-jurnali/" autocapitalize="off" spellcheck="false"></label><p class="sm mut" style="margin:0">Yoki telefonda ilovani ochib, Sinxronlash → “Kod bilan ulash”ga quyidagi kodni qoʻying:</p><textarea rows="3" readonly>${h(code)}</textarea>`,'QR yaratish','<button class="btn" data-m="cp">Kodni nusxalash</button>');
-    MA={cp(){copyText(code,'Ulash kodi nusxalandi')},ok(){if(!__sync.setApp($('#sxU').value))return mErr('Manzil https:// bilan boshlanishi kerak');closeM();A.sxQR()}};return}
+  if(!u&&window.qrcode){const q=qrcode(0,'L');q.addData(code);q.make();
+    modal('Telefonni ulash',`<ol class="sm steps"><li>Telefonda <b>Mavzu jurnali</b> ilovasini oching → <b>Sinxronlash</b>.</li><li>Telefon kamerasi yoki Google Lens bilan shu QR kodni skanerlang va <b>matnni nusxalang</b>. Yoki pastdagi “Kodni nusxalash”ni bosib, kodni Telegram’dagi “Saved messages”ga yuboring.</li><li>Ilovada <b>Buferdan qoʻyish</b> → <b>Kod bilan ulash</b>.</li></ol><div class="qr">${q.createSvgTag({cellSize:4,margin:4,scalable:true})}</div>`,'','<button class="btn pri" data-m="cp">Kodni nusxalash</button>');MA={cp(){copyText(code,'Ulash kodi nusxalandi')}};return}
+  if(!u)return modal('Telefonni ulash',`<textarea rows="4" readonly>${h(code)}</textarea>`,'','<button class="btn pri" data-m="cp">Kodni nusxalash</button>'),MA={cp(){copyText(code,'Ulash kodi nusxalandi')}};
   const q=qrcode(0,'L');q.addData(u+'#ulash='+code);q.make();
   modal('Telefonni ulash',`<p class="sm" style="margin:0">Telefon kamerasi bilan skanerlang — ilova ochiladi va oʻzi ulanadi.</p><div class="qr">${q.createSvgTag({cellSize:4,margin:4,scalable:true})}</div><p class="sm mut" style="margin:0"><b>iPhone:</b> avval ilovani “Bosh ekranga qoʻshing”, keyin ilova ichida Sinxronlash → “Kod bilan ulash”dan foydalaning (kodni Telegram orqali yuboring).</p>`,'','<button class="btn" data-m="cp">Kodni nusxalash</button>');MA={cp(){copyText(code,'Ulash kodi nusxalandi')}}};
 A.install=async()=>{const p=window.__ip;if(!p)return;p.prompt();try{await p.userChoice}catch(e){}window.__ip=null;render()};
+A.sxPaste=()=>{try{const t=MJ.paste();if(t)$('#sxC').value=t.trim();else toast('Buferda matn yoʻq','bad')}catch(e){toast('Buferni oʻqib boʻlmadi','bad')}};
 
 /* ---------- init ---------- */
 async function init(){route();
