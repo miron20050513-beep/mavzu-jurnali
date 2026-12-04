@@ -3055,13 +3055,16 @@ A.xl1=async()=>{if(!U.g||!getB(U.b))return toast('Guruh va darslik tanlang','bad
 A.xlall=async()=>{try{const X=await XL();const wb=X.utils.book_new(),used=new Set();let n=0;
   for(const g of groups())for(const b of gBooks(g.id).filter(b=>(g.books||[]).includes(b.id)||!(g.books||[]).length)){X.utils.book_append_sheet(wb,sheetFor(X,g.id,b.id),shName(g.name+(gBooks(g.id).length>1?' '+b.name:''),used));n++}
   if(!n)return toast('Eksport uchun maʼlumot yoʻq','bad');saveFile(`Mavzu jurnali ${today()}.xlsx`,X.write(wb,{bookType:'xlsx',type:'array'}))}catch(e){err(e)}};
-A.imp=()=>{modal('Excel jurnalni import qilish',`<p class="sm mut" style="margin:0">Asl jurnal koʻrinishidagi fayl: 1-qatorda darslik nomi, 2-qatorda “1-§, 2-§ …”, B ustunda ism-familiya, kataklarda 1 yoki 0.</p>
+A.imp=()=>{modal('Excel jurnalni import qilish',`<p class="sm mut" style="margin:0">Asl jurnal koʻrinishidagi fayl: 1-qatorda darslik nomi, 2-qatorda mavzular (“1-§, 2-§ …” yoki “Kirish, 1.1-§, 1.2-§ …”), B ustunda ism-familiya, kataklarda 1 yoki 0.</p>
   <label class="f"><span>Excel fayl (.xlsx)</span><input type="file" id="imF" accept=".xlsx,.xls"></label><div id="imP"></div>`,'Import qilish');
   MA={async change(t){if(t.id!=='imF'||!t.files[0])return;$('#imP').innerHTML='<p class="mut">Oʻqilmoqda…</p>';try{IMP=await parseX(t.files[0]);impPrev()}catch(e){$('#imP').innerHTML='';mErr('Faylni oʻqib boʻlmadi: '+(e.message||e))}},
     ok(){runImp()}}};
 async function parseX(file){const X=await XL();const wb=X.read(await file.arrayBuffer());const ws=wb.Sheets[wb.SheetNames[0]];const R=X.utils.sheet_to_json(ws,{header:1,raw:true,defval:null});
-  const isT=v=>/^\s*\d+\s*-?\s*§/.test(String(v??''));const hr=R.findIndex(r=>r&&r.some(isT));if(hr<0)throw new Error('“1-§” koʻrinishidagi ustunlar topilmadi');
-  const cols=[];R[hr].forEach((v,c)=>{if(isT(v))cols.push({c,n:String(v).trim().replace(/\s+/g,'')})});
+  const isT=v=>/^\s*\d+([.,]\d+)*\s*[-–]?\s*(§|mavzu|dars)/i.test(String(v??''))||/^\s*§\s*\d/.test(String(v??''));
+  const hr=R.findIndex(r=>r&&r.filter(isT).length>=2);if(hr<0)throw new Error('Mavzu ustunlari topilmadi (2-qatorda “1-§” yoki “1.1-§” kabi belgilar boʻlishi kerak)');
+  let nc0=1;for(let r=0;r<=hr;r++)(R[r]||[]).forEach((v,c)=>{if(/ism|familiya|f\.?\s*i\.?\s*o/i.test(String(v??'')))nc0=c});
+  let lastT=0;R[hr].forEach((v,c)=>{if(isT(v))lastT=c});
+  const cols=[];R[hr].forEach((v,c)=>{const t=String(v??'').trim();if(c>nc0&&c<=lastT&&t&&!/foiz/i.test(t))cols.push({c,n:t.replace(/\s+/g,'')})});
   let title='';for(let r=hr-1;r>=0&&!title;r--)for(const v of R[r]||[])if(typeof v==='string'&&v.trim().length>3&&!/^(№|ism)/i.test(v.trim())&&!/foiz/i.test(v)){title=v.trim();break}
   let nc=1;for(let r=0;r<=hr;r++)(R[r]||[]).forEach((v,c)=>{if(/ism/i.test(String(v??'')))nc=c});
   const st=[];for(let r=hr+1;r<R.length;r++){const row=R[r]||[];const nm=row[nc];if(typeof nm!=='string'||!nm.trim())continue;const m=/^(.*?)\s*\((\d+)\)\s*$/.exec(nm.trim());
